@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meridian — Payments, balance, and investing on one line</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,560;0,9..144,650;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#EDEFE9;
+    --bg-panel:#E3E7DD;
+    --bg-panel-2:#DCE1D5;
+    --ink:#12241F;
+    --ink-soft:#51625A;
+    --ink-faint:#8B978E;
+    --line:#C4CCC0;
+    --line-strong:#A9B4A4;
+    --gold:#B8912A;
+    --gold-deep:#8F701E;
+    --gold-tint:#F1E6C8;
+    --emerald:#2E6A51;
+    --emerald-soft:#DEE9E1;
+    --rust:#A34E3B;
+    --paper:#F8F8F4;
+    --shadow: 0 8px 24px rgba(18,36,31,0.08);
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .num{ font-family:'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
+  h1,h2,h3{ font-family:'Fraunces', serif; font-weight:650; margin:0; line-height:1.05; letter-spacing:-0.01em; }
+  p{ margin:0; }
+  button{ font-family:'Inter', sans-serif; cursor:pointer; }
+  a{ color:inherit; }
+
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--gold-deep);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:14px; height:1px;
+    background:var(--gold-deep);
+    display:inline-block;
+  }
+
+  /* ---------- APP SHELL ---------- */
+  .app{ display:flex; min-height:100vh; align-items:stretch; }
+
+  .rail{
+    width:236px;
+    flex-shrink:0;
+    padding:32px 20px 24px;
+    display:flex;
+    flex-direction:column;
+    border-right:1px solid var(--line);
+    position:sticky;
+    top:0;
+    height:100vh;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:44px;
+  }
+  .brand-mark{
+    width:26px; height:26px;
+    border-radius:50%;
+    border:1.5px solid var(--ink);
+    position:relative;
+    flex-shrink:0;
+  }
+  .brand-mark::after{
+    content:"";
+    position:absolute;
+    left:50%; top:-3px;
+    width:1.5px; height:32px;
+    background:var(--gold);
+    transform:translateX(-50%);
+  }
+  .brand-name{
+    font-family:'Fraunces', serif;
+    font-weight:650;
+    font-size:17px;
+    letter-spacing:-0.01em;
+  }
+
+  .meridian-nav{ position:relative; flex:1; padding-left:6px; }
+  .meridian-line{
+    position:absolute;
+    left:6px; top:6px; bottom:6px;
+    width:1px;
+    background:var(--line-strong);
+  }
+  .meridian-marker{
+    position:absolute;
+    left:1.5px;
+    width:11px; height:11px;
+    border-radius:50%;
+    background:var(--gold);
+    box-shadow:0 0 0 4px var(--gold-tint);
+    transition:top .38s cubic-bezier(.65,0,.35,1);
+    top:0;
+  }
+  .tick{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    background:none;
+    border:none;
+    padding:14px 0 14px 22px;
+    width:100%;
+    text-align:left;
+    position:relative;
+  }
+  .tick-num{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--ink-faint);
+    width:16px;
+  }
+  .tick-label{
+    font-size:14px;
+    color:var(--ink-soft);
+    font-weight:500;
+    letter-spacing:0.01em;
+  }
+  .tick.active .tick-label{ color:var(--ink); font-weight:600; }
+  .tick.active .tick-num{ color:var(--gold-deep); }
+  .tick:hover .tick-label{ color:var(--ink); }
+
+  .rail-foot{
+    border-top:1px solid var(--line);
+    padding-top:16px;
+    font-size:12px;
+    color:var(--ink-faint);
+    line-height:1.6;
+  }
+  .rail-foot .who{ color:var(--ink-soft); font-weight:600; font-size:13px; margin-bottom:2px; }
+
+  .main{ flex:1; min-width:0; }
+  .page{ display:none; padding:56px 64px 90px; max-width:1080px; }
+  .page.active{ display:block; animation:rise .5s cubic-bezier(.2,.7,.3,1); }
+  @keyframes rise{ from{ opacity:0; transform:translateY(10px);} to{ opacity:1; transform:translateY(0);} }
+
+  hr.rule{ border:none; border-top:1px solid var(--line); margin:36px 0; }
+
+  /* ---------- BUTTONS ---------- */
+  .btn{
+    display:inline-flex; align-items:center; gap:8px;
+    padding:13px 22px;
+    border-radius:3px;
+    font-size:14px; font-weight:600;
+    border:1px solid transparent;
+    transition:transform .15s ease, background .15s ease;
+  }
+  .btn:active{ transform:scale(.98); }
+  .btn-primary{ background:var(--ink); color:var(--paper); }
+  .btn-primary:hover{ background:#1e352d; }
+  .btn-gold{ background:var(--gold); color:#241a05; }
+  .btn-gold:hover{ background:var(--gold-deep); color:var(--paper); }
+  .btn-ghost{ background:transparent; border:1px solid var(--line-strong); color:var(--ink); }
+  .btn-ghost:hover{ border-color:var(--ink); }
+
+  /* ---------- HOME ---------- */
+  .hero{ display:flex; justify-content:space-between; gap:40px; align-items:flex-start; }
+  .hero h1{ font-size:44px; max-width:560px; }
+  .hero .lede{ margin-top:16px; font-size:16px; color:var(--ink-soft); max-width:420px; line-height:1.55; }
+  .hero-actions{ display:flex; gap:12px; margin-top:28px; flex-wrap:wrap; }
+
+  .stat-strip{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+    margin-top:48px;
+    border-radius:4px;
+    overflow:hidden;
+  }
+  .stat-cell{ background:var(--paper); padding:22px 24px; }
+  .stat-label{ font-size:12px; color:var(--ink-faint); text-transform:uppercase; letter-spacing:0.08em; }
+  .stat-value{ font-size:26px; margin-top:8px; font-weight:600; }
+  .stat-value.pos{ color:var(--emerald); }
+
+  .section-head{ display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:22px; }
+  .section-head h2{ font-size:24px; margin-top:6px; }
+  .link-small{ font-size:13px; font-weight:600; color:var(--emerald); border-bottom:1px solid var(--emerald); padding-bottom:2px; }
+
+  .invest-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .invest-card{
+    background:var(--paper); border:1px solid var(--line); border-radius:4px;
+    padding:22px; display:flex; flex-direction:column; gap:14px;
+  }
+  .invest-card .tag{ font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var(--ink-faint); }
+  .invest-card h3{ font-size:18px; font-weight:600; font-family:'Inter',sans-serif; }
+  .invest-card .rate{ font-size:28px; color:var(--emerald); font-weight:600; }
+  .invest-card .desc{ font-size:13px; color:var(--ink-soft); line-height:1.5; }
+  .spark{ height:34px; }
+
+  /* ---------- PAYMENTS ---------- */
+  .pay-layout{ display:grid; grid-template-columns:1.3fr 0.9fr; gap:48px; margin-top:36px; }
+  .field{ margin-bottom:20px; }
+  .field label{ display:block; font-size:12px; text-transform:uppercase; letter-spacing:0.07em; color:var(--ink-faint); margin-bottom:8px; }
+  .field input, .field select, .field textarea{
+    width:100%; padding:13px 14px; border:1px solid var(--line-strong); border-radius:3px;
+    background:var(--paper); font-family:'Inter',sans-serif; font-size:14px; color:var(--ink);
+  }
+  .field input.num{ font-family:'IBM Plex Mono', monospace; font-size:16px; }
+  .field input:focus, .field select:focus, .field textarea:focus{ outline:2px solid var(--gold); outline-offset:1px; border-color:var(--gold); }
+  .row2{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .method-group{ display:flex; gap:10px; }
+  .method-opt{
+    flex:1; border:1px solid var(--line-strong); border-radius:3px; padding:12px 14px;
+    font-size:13px; text-align:center; color:var(--ink-soft);
+  }
+  .method-opt input{ margin-right:6px; }
+
+  .payees{ background:var(--paper); border:1px solid var(--line); border-radius:4px; padding:20px; }
+  .payees h3{ font-size:13px; text-transform:uppercase; letter-spacing:0.07em; color:var(--ink-faint); font-family:'Inter',sans-serif; margin-bottom:14px; }
+  .payee{ display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
+  .payee:first-of-type{ border-top:none; }
+  .avatar{
+    width:34px; height:34px; border-radius:50%; background:var(--emerald-soft); color:var(--emerald);
+    display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; flex-shrink:0;
+  }
+  .payee-name{ font-size:13.5px; font-weight:600; }
+  .payee-sub{ font-size:12px; color:var(--ink-faint); }
+
+  /* ---------- RECEIPT ---------- */
+  .receipt-wrap{ display:flex; justify-content:center; margin-top:20px; }
+  .receipt{
+    width:100%; max-width:460px; background:var(--paper); border:1px solid var(--line);
+    border-radius:6px; padding:36px 32px; position:relative; box-shadow:var(--shadow);
+  }
+  .stamp{
+    width:78px; height:78px; border-radius:50%; border:2px solid var(--emerald);
+    display:flex; align-items:center; justify-content:center; margin:0 auto 20px;
+    transform:rotate(-8deg);
+  }
+  .stamp span{ font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.08em; color:var(--emerald); font-weight:600; text-align:center; }
+  .receipt-amount{ text-align:center; font-size:38px; font-weight:600; margin-bottom:4px; }
+  .receipt-status{ text-align:center; font-size:12.5px; color:var(--emerald); font-weight:600; letter-spacing:0.03em; margin-bottom:28px; }
+  .receipt-row{ display:flex; justify-content:space-between; padding:11px 0; border-top:1px dashed var(--line-strong); font-size:13.5px; }
+  .receipt-row:first-of-type{ border-top:none; }
+  .receipt-row .k{ color:var(--ink-faint); }
+  .receipt-row .v{ font-weight:600; }
+  .receipt-actions{ display:flex; gap:10px; margin-top:26px; }
+  .receipt-actions .btn{ flex:1; justify-content:center; }
+
+  /* ---------- BALANCE & HISTORY ---------- */
+  .bal-cards{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:30px; }
+  .bal-card{ background:var(--paper); border:1px solid var(--line); border-radius:4px; padding:20px 22px; }
+  .bal-card .stat-label{ margin-bottom:8px; }
+  .bal-card .stat-value{ font-size:24px; }
+
+  .chart-wrap{ background:var(--paper); border:1px solid var(--line); border-radius:4px; padding:26px 26px 14px; margin-top:36px; }
+  .chart-wrap h3{ font-family:'Inter',sans-serif; font-size:14px; font-weight:600; margin-bottom:18px; }
+
+  table.hist{ width:100%; border-collapse:collapse; margin-top:36px; }
+  table.hist th{
+    text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:0.07em; color:var(--ink-faint);
+    font-weight:600; padding:0 0 10px; border-bottom:1px solid var(--line-strong);
+  }
+  table.hist td{ padding:14px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  table.hist td.amt{ text-align:right; font-weight:600; }
+  table.hist td.amt.pos{ color:var(--emerald); }
+  table.hist td.amt.neg{ color:var(--rust); }
+  .cat-pill{ font-size:11px; padding:3px 9px; border-radius:20px; background:var(--bg-panel-2); color:var(--ink-soft); }
+
+  /* ---------- ABOUT ---------- */
+  .about-hero{ max-width:600px; }
+  .about-hero h1{ font-size:36px; }
+  .about-body{ display:grid; grid-template-columns:1.1fr 0.9fr; gap:56px; margin-top:36px; }
+  .about-body p{ font-size:15px; line-height:1.75; color:var(--ink-soft); margin-bottom:16px; }
+  .values{ display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line); border:1px solid var(--line); }
+  .value{ background:var(--paper); padding:20px; }
+  .value h3{ font-family:'Inter',sans-serif; font-size:14px; font-weight:700; margin-bottom:6px; }
+  .value p{ font-size:12.5px; color:var(--ink-soft); line-height:1.5; margin:0; }
+  .about-foot{ margin-top:48px; padding-top:24px; border-top:1px solid var(--line); display:flex; justify-content:space-between; font-size:13px; color:var(--ink-faint); }
+
+  /* ---------- MOBILE NAV ---------- */
+  .mobile-bar{ display:none; }
+
+  @media (max-width: 880px){
+    .app{ flex-direction:column; }
+    .rail{
+      position:sticky; top:0; z-index:20; width:100%; height:auto;
+      flex-direction:row; align-items:center; padding:16px 20px;
+      background:var(--bg); border-right:none; border-bottom:1px solid var(--line);
+    }
+    .brand{ margin-bottom:0; }
+    .meridian-nav{ display:none; }
+    .rail-foot{ display:none; }
+    .mobile-bar{
+      display:flex; overflow-x:auto; gap:4px; padding:10px 16px 16px;
+      border-bottom:1px solid var(--line);
+    }
+    .mobile-bar button{
+      flex-shrink:0; background:var(--paper); border:1px solid var(--line-strong);
+      padding:8px 14px; border-radius:20px; font-size:12.5px; color:var(--ink-soft);
+    }
+    .mobile-bar button.active{ background:var(--ink); color:var(--paper); border-color:var(--ink); }
+    .page{ padding:32px 22px 70px; }
+    .hero{ flex-direction:column; }
+    .stat-strip, .invest-grid, .pay-layout, .bal-cards, .about-body{ grid-template-columns:1fr; }
+    .pay-layout{ gap:28px; }
+    .receipt{ padding:28px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- LEFT RAIL / NAV -->
+  <aside class="rail">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <span class="brand-name">Meridian</span>
+    </div>
+
+    <nav class="meridian-nav" id="meridianNav">
+      <div class="meridian-line"></div>
+      <div class="meridian-marker" id="marker"></div>
+      <button class="tick active" data-page="home"><span class="tick-num">01</span><span class="tick-label">Home</span></button>
+      <button class="tick" data-page="payments"><span class="tick-num">02</span><span class="tick-label">Payments</span></button>
+      <button class="tick" data-page="receipt"><span class="tick-num">03</span><span class="tick-label">Receipt</span></button>
+      <button class="tick" data-page="balance"><span class="tick-num">04</span><span class="tick-label">Balance &amp; History</span></button>
+      <button class="tick" data-page="about"><span class="tick-num">05</span><span class="tick-label">About Us</span></button>
+    </nav>
+
+    <div class="rail-foot">
+      <div class="who">John Muli</div>
+      <div>Personal account · 4821</div>
+    </div>
+  </aside>
+
+  <div class="main">
+
+    <!-- MOBILE NAV -->
+    <div class="mobile-bar" id="mobileBar">
+      <button class="active" data-page="home">Home</button>
+      <button data-page="payments">Payments</button>
+      <button data-page="receipt">Receipt</button>
+      <button data-page="balance">Balance &amp; History</button>
+      <button data-page="about">About Us</button>
+    </div>
+
+    <!-- ============ HOME ============ -->
+    <section class="page active" id="page-home">
+      <div class="eyebrow">Meridian Finance</div>
+      <div class="hero">
+        <div>
+          <h1>Find your financial meridian.</h1>
+          <p class="lede">One line for spending, saving, and investing — always in view, never out of reach.</p>
+          <div class="hero-actions">
+            <button class="btn btn-gold" onclick="showPage('payments')">Send a payment</button>
+            <button class="btn btn-ghost" onclick="showPage('balance')">View balance &amp; history</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-strip">
+        <div class="stat-cell">
+          <div class="stat-label">Available balance</div>
+          <div class="stat-value num">KSh 14,285.30</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">Invested</div>
+          <div class="stat-value num">KSh 52,940.10</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">This month</div>
+          <div class="stat-value num pos">+2.4%</div>
+        </div>
+      </div>
+
+      <hr class="rule">
+
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">Investment options</div>
+          <h2>Put idle balance to work.</h2>
+        </div>
+        <a class="link-small" href="#" onclick="showPage('balance'); return false;">See portfolio →</a>
+      </div>
+
+      <div class="invest-grid">
+        <div class="invest-card">
+          <div class="tag">Low volatility</div>
+          <h3>Steady Income</h3>
+          <div class="rate num">4.1%</div>
+          <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="0,20 20,18 40,19 60,14 80,15 100,9" fill="none" stroke="#2E6A51" stroke-width="2"/></svg>
+          <p class="desc">Bond-weighted, low-drama returns for balances you don't want to think about.</p>
+        </div>
+        <div class="invest-card">
+          <div class="tag">Long horizon</div>
+          <h3>Growth Portfolio</h3>
+          <div class="rate num">9.8%</div>
+          <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="0,25 20,20 40,22 60,10 80,13 100,3" fill="none" stroke="#2E6A51" stroke-width="2"/></svg>
+          <p class="desc">Equity-forward, built for money you won't need for a decade.</p>
+        </div>
+        <div class="invest-card">
+          <div class="tag">Instant access</div>
+          <h3>Cash Reserve</h3>
+          <div class="rate num">3.8%</div>
+          <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="0,17 20,16 40,17 60,15 80,16 100,14" fill="none" stroke="#2E6A51" stroke-width="2"/></svg>
+          <p class="desc">Your emergency line. Withdraw same-day, no penalty, ever.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAYMENTS ============ -->
+    <section class="page" id="page-payments">
+      <div class="eyebrow">Payments</div>
+      <h1 style="font-size:34px; margin-top:8px;">Send money on your line.</h1>
+
+      <div class="pay-layout">
+        <div>
+          <div class="field">
+            <label>Recipient name</label>
+            <input type="text" id="p-name" placeholder="e.g. Dennis Kiogora" value="Dennis Kiogora">
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label>Account or @handle</label>
+              <input type="text" id="p-handle" placeholder="@tobias" value="@tobias">
+            </div>
+            <div class="field">
+              <label>Amount</label>
+              <input type="text" class="num" id="p-amount" placeholder="0.00" value="240.00">
+            </div>
+          </div>
+          <div class="field">
+            <label>Category</label>
+            <select id="p-category">
+              <option>Rent</option>
+              <option>Utilities</option>
+              <option selected>Transfer</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Note (optional)</label>
+            <textarea rows="2" placeholder="What's this for?">July shared costs</textarea>
+          </div>
+          <div class="field">
+            <label>Method</label>
+            <div class="method-group">
+              <label class="method-opt"><input type="radio" name="method" checked> Bank transfer</label>
+              <label class="method-opt"><input type="radio" name="method"> Instant</label>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="margin-top:8px;" onclick="submitPayment()">Review &amp; send</button>
+        </div>
+
+        <div class="payees">
+          <h3>Recent payees</h3>
+          <div class="payee"><span class="avatar">DK</span><div><div class="payee-name">Dennis Kiogora</div><div class="payee-sub">Last paid 3 days ago</div></div></div>
+          <div class="payee"><span class="avatar">RN</span><div><div class="payee-name">Riverstone Rentals</div><div class="payee-sub">Monthly · rent</div></div></div>
+          <div class="payee"><span class="avatar">EM</span><div><div class="payee-name">Eric Munene</div><div class="payee-sub">Last paid 2 weeks ago</div></div></div>
+          <div class="payee"><span class="avatar">CU</span><div><div class="payee-name">City Utilities</div><div class="payee-sub">Monthly · utilities</div></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ RECEIPT ============ -->
+    <section class="page" id="page-receipt">
+      <div class="eyebrow">Receipt</div>
+      <h1 style="font-size:34px; margin-top:8px; margin-bottom:8px;">Payment complete.</h1>
+      <p class="lede" style="margin-bottom:0;">Keep this for your records — a copy has also been sent to your inbox.</p>
+
+      <div class="receipt-wrap">
+        <div class="receipt">
+          <div class="stamp"><span>PAID<br>IN&nbsp;FULL</span></div>
+          <div class="receipt-amount num" id="r-amount">KSh 240.00</div>
+          <div class="receipt-status">● COMPLETED</div>
+
+          <div class="receipt-row"><span class="k">Transaction ID</span><span class="v num" id="r-id">MRD-88213-XQ</span></div>
+          <div class="receipt-row"><span class="k">Date</span><span class="v num" id="r-date">14 Jul 2026, 21:56</span></div>
+          <div class="receipt-row"><span class="k">From</span><span class="v">John Muli · 4821</span></div>
+          <div class="receipt-row"><span class="k">To</span><span class="v" id="r-to">Dennis Kiogora</span></div>
+          <div class="receipt-row"><span class="k">Method</span><span class="v" id="r-method">Bank transfer</span></div>
+
+          <div class="receipt-actions">
+            <button class="btn btn-ghost" onclick="showPage('payments')">New payment</button>
+            <button class="btn btn-primary" onclick="showPage('balance')">View history</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ BALANCE & HISTORY ============ -->
+    <section class="page" id="page-balance">
+      <div class="eyebrow">Balance &amp; History</div>
+      <h1 style="font-size:34px; margin-top:8px;">Everything, laid flat.</h1>
+
+      <div class="bal-cards">
+        <div class="bal-card"><div class="stat-label">Checking</div><div class="stat-value num">KSh 14,285.30</div></div>
+        <div class="bal-card"><div class="stat-label">Savings</div><div class="stat-value num">KSh 31,004.00</div></div>
+        <div class="bal-card"><div class="stat-label">Invested</div><div class="stat-value num pos">KSh 52,940.10</div></div>
+      </div>
+
+      <div class="chart-wrap">
+        <h3>Total balance, last 6 months</h3>
+        <svg viewBox="0 0 640 160" width="100%" height="160" preserveAspectRatio="none">
+          <line x1="0" y1="40" x2="640" y2="40" stroke="#C4CCC0" stroke-width="1"/>
+          <line x1="0" y1="80" x2="640" y2="80" stroke="#C4CCC0" stroke-width="1"/>
+          <line x1="0" y1="120" x2="640" y2="120" stroke="#C4CCC0" stroke-width="1"/>
+          <polyline points="0,120 106,110 213,100 320,88 426,60 533,45 640,20" fill="none" stroke="#B8912A" stroke-width="2.5"/>
+          <g fill="#12241F">
+            <circle cx="0" cy="120" r="3"/><circle cx="106" cy="110" r="3"/><circle cx="213" cy="100" r="3"/>
+            <circle cx="320" cy="88" r="3"/><circle cx="426" cy="60" r="3"/><circle cx="533" cy="45" r="3"/><circle cx="640" cy="20" r="3"/>
+          </g>
+        </svg>
+        <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--ink-faint); font-family:'IBM Plex Mono',monospace; margin-top:6px;">
+          <span>FEB</span><span>MAR</span><span>APR</span><span>MAY</span><span>JUN</span><span>JUL</span>
+        </div>
+      </div>
+
+      <table class="hist">
+        <thead>
+          <tr><th>Date</th><th>Description</th><th>Category</th><th style="text-align:right;">Amount</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="num">Jul 14</td><td>Dennis Kiogora</td><td><span class="cat-pill">Transfer</span></td><td class="amt neg num">−KSh 240.00</td></tr>
+          <tr><td class="num">Jul 12</td><td>Growth Portfolio contribution</td><td><span class="cat-pill">Invest</span></td><td class="amt neg num">−KSh 500.00</td></tr>
+          <tr><td class="num">Jul 09</td><td>Salary — Northline Studio</td><td><span class="cat-pill">Income</span></td><td class="amt pos num">+KSh 4,120.00</td></tr>
+          <tr><td class="num">Jul 03</td><td>Riverstone Rentals</td><td><span class="cat-pill">Rent</span></td><td class="amt neg num">−KSh 1,450.00</td></tr>
+          <tr><td class="num">Jun 28</td><td>City Utilities</td><td><span class="cat-pill">Utilities</span></td><td class="amt neg num">−KSh 96.40</td></tr>
+          <tr><td class="num">Jun 21</td><td>Steady Income payout</td><td><span class="cat-pill">Invest</span></td><td class="amt pos num">+KSh 182.55</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ============ ABOUT ============ -->
+    <section class="page" id="page-about">
+      <div class="eyebrow">About Meridian</div>
+      <div class="about-hero">
+        <h1>Built for people who want their money to point somewhere.</h1>
+      </div>
+
+      <div class="about-body">
+        <div>
+          <p>Meridian started as a spreadsheet three friends kept passing back and forth — one line for what came in, one for what went out, one for what was growing. In 2019 we decided that line deserved a real product.</p>
+          <p>We're not trying to be your only financial relationship. We're trying to be the one place you can look and immediately know where you stand: what's spendable today, what's set aside, and what's working on your behalf.</p>
+          <p>Every balance, payment, and portfolio in Meridian sits on the same visual line for a reason — money is easier to manage when it's easier to see.</p>
+        </div>
+        <div class="values">
+          <div class="value"><h3>Clarity</h3><p>No screen you need a glossary for. If we can't explain it in one line, we redesign it.</p></div>
+          <div class="value"><h3>Custody</h3><p>Your funds are held at FDIC-member partner banks, never commingled with ours.</p></div>
+          <div class="value"><h3>Compounding</h3><p>We design for decades, not sessions — small, steady decisions over time.</p></div>
+          <div class="value"><h3>Candor</h3><p>Fees, risk, and rates are stated in the same sentence as the benefit.</p></div>
+        </div>
+      </div>
+
+      <div class="about-foot">
+        <span>Meridian Finance, Inc. · Founded 2019</span>
+        <span>hello@meridian.finance</span>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+  const pages = ['home','payments','receipt','balance','about'];
+  const ticks = document.querySelectorAll('.tick');
+  const mobileBtns = document.querySelectorAll('.mobile-bar button');
+  const marker = document.getElementById('marker');
+
+  function positionMarker(index){
+    const tickEl = ticks[index];
+    const top = tickEl.offsetTop + tickEl.offsetHeight/2 - 5.5;
+    marker.style.top = top + 'px';
+  }
+
+  function showPage(name){
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+
+    const idx = pages.indexOf(name);
+    ticks.forEach((t,i) => t.classList.toggle('active', i === idx));
+    mobileBtns.forEach((b,i) => b.classList.toggle('active', i === idx));
+    positionMarker(idx);
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+
+  ticks.forEach(t => t.addEventListener('click', () => showPage(t.dataset.page)));
+  mobileBtns.forEach(b => b.addEventListener('click', () => showPage(b.dataset.page)));
+
+  function submitPayment(){
+    const name = document.getElementById('p-name').value || 'Recipient';
+    const amount = parseFloat(document.getElementById('p-amount').value || '0').toFixed(2);
+    const method = document.querySelector('input[name="method"]:checked').parentElement.textContent.trim();
+    const id = 'MRD-' + Math.floor(10000 + Math.random()*89999) + '-' + Math.random().toString(36).slice(2,4).toUpperCase();
+
+    document.getElementById('r-amount').textContent = 'KSh ' + amount;
+    document.getElementById('r-to').textContent = name;
+    document.getElementById('r-method').textContent = method;
+    document.getElementById('r-id').textContent = id;
+    document.getElementById('r-date').textContent = new Date().toLocaleString('en-US', {month:'short', day:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
+
+    showPage('receipt');
+  }
+
+  window.addEventListener('load', () => positionMarker(0));
+  window.addEventListener('resize', () => {
+    const active = document.querySelector('.tick.active');
+    if(active) positionMarker(Array.from(ticks).indexOf(active));
+  });
+</script>
+
+</body>
+</html>
